@@ -1,0 +1,49 @@
+{
+  "cli": {
+    "description": "Publish a Sentech GigE Vision camera as an H.264 RTSP stream.",
+    "url": "MediaMTX RTSP publish URL.",
+    "ffmpeg": "Path to ffmpeg.exe.",
+    "fps": "Input frame rate; by default, use the camera's current AcquisitionFrameRate.",
+    "preset": "libx264 speed/quality preset.",
+    "crf": "libx264 quality setting from 0 (lossless) to 51 (lowest quality)."
+  },
+  "validation": {
+    "ffmpeg_not_found": "FFmpeg executable not found: {path}",
+    "invalid_url": "--url must be an rtsp:// URL.",
+    "invalid_crf": "--crf must be between 0 and 51.",
+    "invalid_fps": "--fps must be a finite number greater than zero."
+  },
+  "bridge": {
+    "publishing": "Publishing RTSP stream to {url}.",
+    "session_ended": "Camera session ended unexpectedly.",
+    "retry": "Bridge session failed; retrying in {delay} seconds.",
+    "shutdown": "Shutdown requested."
+  },
+  "camera": {
+    "connected": "Connected to {name} ({model}).",
+    "fps_unavailable": "The camera does not expose a readable AcquisitionFrameRate; provide the measured input rate with --fps.",
+    "fps_not_numeric": "The camera's AcquisitionFrameRate feature is not numeric.",
+    "fps_invalid": "The camera reported an invalid frame rate: {fps!r}",
+    "frame_stall": "No camera frames received for {seconds} seconds.",
+    "frame_size": "BGR8 frame has {actual} bytes; expected {expected} for {width}x{height}.",
+    "dimensions_changed": "Camera frame dimensions changed during capture from {old_width}x{old_height} to {width}x{height}.",
+    "stopped": "Camera acquisition stopped unexpectedly.",
+    "stop_failed": "Failed to stop the {label} acquisition cleanly.",
+    "release_failed": "Failed to release the {label} cleanly."
+  },
+  "performance": {
+    "incomplete_unavailable": "Incomplete-frame status unavailable; counting disabled: {error}",
+    "counter_unavailable": "Camera stream counter {name} unavailable: {error}",
+    "summary": "Performance over {elapsed:.1f}s: retrieved={buffers} ({retrieved_fps:.2f} FPS), processed={processed} ({processed_fps:.2f} FPS), missing_image={missing}, incomplete={incomplete}, timeouts={timeouts}; mean ms: buffer_wait={wait_ms} (max={wait_max_ms:.2f}), frame_checks={check_ms}, conversion={convert_ms}, image_data={data_ms}, ffmpeg_write={pipe_ms} (max={pipe_max_ms:.2f}); camera stream totals: delivered={delivered_total}, lost={lost_total}."
+  },
+  "ffmpeg": {
+    "starting": "Starting FFmpeg for {width}x{height} at {fps:.3f} FPS (libx264 preset={preset}, CRF={crf}).",
+    "pipe_close_failed": "Could not close FFmpeg's input pipe cleanly: {error}",
+    "terminate": "FFmpeg did not stop after input closed; terminating it.",
+    "kill": "FFmpeg did not terminate; killing it.",
+    "exited": "FFmpeg exited unexpectedly with code {code}.",
+    "no_pipe": "FFmpeg did not provide an input pipe.",
+    "write_failed": "Writing a camera frame to FFmpeg failed (exit code {code}).",
+    "short_write": "FFmpeg accepted {written} of {expected} frame bytes."
+  }
+}
