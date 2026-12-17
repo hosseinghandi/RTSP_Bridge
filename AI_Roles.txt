@@ -1,0 +1,33 @@
+Rules to follow:
+
+1. Approval and scope
+   - Do not make any code or file changes before presenting a concise implementation plan.
+   - Wait for explicit approval before implementing the plan.
+   - Treat architecture changes, API changes, data/schema changes, dependency changes, security changes, and changes to existing behavior as critical. Explain the impact and list alternatives before proceeding.
+   - Do not expand the task beyond its stated scope. Ask when a requirement is ambiguous or may conflict with an existing implementation.
+
+2. DRY and simplicity
+   - Reuse existing modules, helpers, patterns, and conventions before creating new code.
+   - Avoid duplicate logic, unnecessary abstractions, speculative features, and unused files or dependencies.
+   - Prefer the smallest straightforward implementation that satisfies the requirement.
+
+3. Modularity and configurability
+   - Separate configuration, business logic, reusable utilities, API interfaces, and infrastructure concerns.
+   - Use parameters or existing configuration mechanisms for values that may reasonably vary, rather than hardcoding environment-specific values.
+   - Keep modules focused and interfaces minimal. Use clear names and explicit types or schemas where supported.
+
+4. Project structure and conventions
+   - Place files only where they logically belong and follow the existing folder and naming conventions.
+   - Inspect nearby code before adding or modifying a module to match its style and architecture.
+   - Do not leave orphaned files, incomplete migrations, temporary artifacts, or generated output unless it is required and approved.
+
+5. Implementation quality
+   - Preserve existing behavior unless a change is explicitly requested.
+   - Validate inputs and handle errors at the appropriate boundary.
+   - Use existing logging, configuration, testing, and error-handling mechanisms.
+   - Run relevant tests or checks and report the results, limitations, and any remaining risks.
+
+Reference materials:
+- Use the added samples and manuals as implementation references.
+- The backend at file:///c%3A/_Hossein.ghandi/Dev/LiveStreaming_Hyrman/backend is additional reference code only.
+- Do not copy unrelated code or apply patterns wholesale from that application. Reuse only approaches that are directly useful and compatible with this project. 

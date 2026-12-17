@@ -3,3 +3,5 @@ manuals/
 .venv/
 tools/
 tools/
+/installer/.build/
+/installer/dist/

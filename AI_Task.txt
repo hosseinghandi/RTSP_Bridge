@@ -1,0 +1,36 @@
+Goal
+----
+Standalone Windows bridge: Sentech camera -> stapipy -> FFmpeg -> MediaMTX.
+Do not modify LiveStreaming_Hyrman or camera settings.
+
+Done
+----
+- Camera capture, H.264 RTSP streaming and performance logging.
+- Default RTSP URL: rtsp://127.0.0.1:8554/<serial>; --url overrides it.
+- Local RTSP, HLS and WebRTC tested. WebRTC drops accepted for now; HLS lags.
+- Camera unplug caused a native crash; FFmpeg exited. A manual bridge restart
+  while disconnected retried and streamed after reconnection.
+- Command-line installer started both services and detected the RTSP stream.
+  The user confirmed the services survived reboot; streaming after reboot was
+  not independently checked. Uninstall removed services and app folders.
+- Installer bundles Python, NumPy and NSSM; the user supplies FFmpeg, MediaMTX
+  and stapipy. The Sentech SDK must already be installed.
+
+Current state: uninstall test completed; services and streaming are stopped.
+
+To do
+-----
+1. Reinstall when needed. Test automatic service recovery after camera
+   disconnection and FFmpeg failure; investigate MediaMTX restart recovery
+   and verify clean shutdown.
+2. Implement safe updates, then test install, stream, reboot, update and
+   uninstall on another Windows PC. Check redistribution requirements.
+3. Test with the receiving backend; confirm RTSP transport and H.264 support.
+   Investigate the observed H.264 startup decoding errors.
+4. Add explicit camera selection and simultaneous multi-camera streaming.
+5. Measure sustained performance, latency and bitrate; investigate FPS
+   timestamp mismatch and improve conversion/encoding only as needed.
+6. Deferred: investigate camera frame loss. Authentication and network
+   restrictions are also deferred; current access is anonymous.
+
+Use .\.venv\Scripts\python.exe for project commands.
