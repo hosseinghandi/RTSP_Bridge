@@ -1,7 +1,7 @@
 {
   "cli": {
     "description": "Publish a Sentech GigE Vision camera as an H.264 RTSP stream.",
-    "url": "MediaMTX RTSP publish URL.",
+    "url": "MediaMTX RTSP publish URL; defaults to rtsp://127.0.0.1:8554/<camera-serial>.",
     "ffmpeg": "Path to ffmpeg.exe.",
     "fps": "Input frame rate; by default, use the camera's current AcquisitionFrameRate.",
     "preset": "libx264 speed/quality preset.",
@@ -21,6 +21,7 @@
   },
   "camera": {
     "connected": "Connected to {name} ({model}).",
+    "invalid_serial": "Camera serial number cannot be used as an RTSP path: {serial!r}; provide --url explicitly.",
     "fps_unavailable": "The camera does not expose a readable AcquisitionFrameRate; provide the measured input rate with --fps.",
     "fps_not_numeric": "The camera's AcquisitionFrameRate feature is not numeric.",
     "fps_invalid": "The camera reported an invalid frame rate: {fps!r}",

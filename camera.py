@@ -1,5 +1,6 @@
 import logging
 import math
+import re
 import time
 
 import stapipy as st
@@ -12,6 +13,16 @@ from performance import PerformanceMetrics
 LOGGER = logging.getLogger("rtsp_bridge")
 BUFFER_TIMEOUT_MS = 1000
 FRAME_STALL_TIMEOUT_SECONDS = 5
+DEFAULT_RTSP_BASE_URL = "rtsp://127.0.0.1:8554"
+
+
+def publish_url(device, override):
+    if override is not None:
+        return override
+    serial = device.info.serial_number
+    if not serial or serial in (".", "..") or not re.fullmatch(r"[A-Za-z0-9_.~-]+", serial):
+        raise BridgeError(message("camera", "invalid_serial", serial=serial))
+    return f"{DEFAULT_RTSP_BASE_URL}/{serial}"
 
 
 def read_camera_fps(device, override):
@@ -48,6 +59,8 @@ def run_camera_session(args):
         LOGGER.info(
             message("camera", "connected", name=device.info.display_name, model=device.info.model)
         )
+        url = publish_url(device, args.url)
+        LOGGER.info(message("bridge", "publishing", url=url))
         frame_rate = read_camera_fps(device, args.fps)
         converter = st.create_converter(st.EStConverterType.PixelFormat)
         converter.destination_pixel_format = st.EStPixelFormatNamingConvention.BGR8
@@ -114,7 +127,7 @@ def run_camera_session(args):
                     width = current_width
                     height = current_height
                     process = start_ffmpeg(
-                        args.ffmpeg, width, height, frame_rate, args.preset, args.crf, args.url
+                        args.ffmpeg, width, height, frame_rate, args.preset, args.crf, url
                     )
                 else:
                     check_started = time.perf_counter()

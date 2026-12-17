@@ -15,8 +15,11 @@ What is already done:
    messages and performance logging into separate files. The bridge reads the
    camera's current settings and does not change them.
 8. Tested camera capture and local H.264 RTSP output, as well as HLS and WebRTC
-   browser playback. The RTSP path is `camera-middle-point`. The receiving
-   company's backend has not yet been tested.
+   browser playback. The default RTSP path is now the camera serial number
+   (for example `rtsp://127.0.0.1:8554/26AA156`); `--url` overrides it.
+   This names one camera's stream; simultaneous multi-camera capture and
+   explicit camera selection are not implemented. The receiving company's
+   backend has not yet been tested.
 9. With the camera already configured to a centered 1920 x 1080 region and
    approximately 21.97 FPS, a short bridge test processed about 22 FPS with
    549 delivered frames and no reported lost or incomplete frames. This is a

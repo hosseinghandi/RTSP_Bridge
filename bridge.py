@@ -12,13 +12,12 @@ from camera import run_camera_session
 
 LOGGER = logging.getLogger("rtsp_bridge")
 DEFAULT_FFMPEG = Path(__file__).resolve().parent / "tools" / "ffmpeg" / "bin" / "ffmpeg.exe"
-DEFAULT_RTSP_URL = "rtsp://127.0.0.1:8554/camera-middle-point"
 MAX_RECONNECT_DELAY_SECONDS = 30
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description=message("cli", "description"))
-    parser.add_argument("--url", default=DEFAULT_RTSP_URL, help=message("cli", "url"))
+    parser.add_argument("--url", help=message("cli", "url"))
     parser.add_argument(
         "--ffmpeg", type=Path, default=DEFAULT_FFMPEG, help=message("cli", "ffmpeg")
     )
@@ -36,7 +35,7 @@ def parse_args():
 def validate_args(args):
     if not args.ffmpeg.is_file():
         raise FileNotFoundError(message("validation", "ffmpeg_not_found", path=args.ffmpeg))
-    if not args.url.startswith("rtsp://"):
+    if args.url is not None and not args.url.startswith("rtsp://"):
         raise ValueError(message("validation", "invalid_url"))
     if not 0 <= args.crf <= 51:
         raise ValueError(message("validation", "invalid_crf"))
@@ -54,7 +53,6 @@ def main():
     reconnect_delay = 1
 
     st.initialize()
-    LOGGER.info(message("bridge", "publishing", url=args.url))
     try:
         while True:
             try:
