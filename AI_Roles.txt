@@ -26,7 +26,11 @@ Rules to follow:
    - Validate inputs and handle errors at the appropriate boundary.
    - Use existing logging, configuration, testing, and error-handling mechanisms.
    - Run relevant tests or checks and report the results, limitations, and any remaining risks.
-
+6. each time that you finish a task update AI_task file what is done should be marked as done add
+   what is left should be in the catgory of to be done and add another part postpone investigation 
+   for what we can do later after confirming the functionality of the app, 
+   strictly you need to be perceise and short. i do not want a huge number of lines just some 
+   lines but to the point explanation.
 Reference materials:
 - Use the added samples and manuals as implementation references.
 - The backend at file:///c%3A/_Hossein.ghandi/Dev/LiveStreaming_Hyrman/backend is additional reference code only.

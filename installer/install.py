@@ -1,5 +1,6 @@
 import argparse
 import ctypes
+import json
 import logging
 import os
 from pathlib import Path
@@ -18,13 +19,16 @@ LOGGER = logging.getLogger("installer")
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent / ".build" / "payload"))
 ASSETS = ROOT / "assets"
 APP = ROOT / "app"
+if not getattr(sys, "frozen", False):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from discovery_state import read_state
+
+
 DEFAULT_TARGET = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RTSP Bridge"
 RUNTIME_ZIP = "python-3.12.10-embed-amd64.zip"
 PIP_WHEEL = "pip-26.3.1-py3-none-any.whl"
 NUMPY_WHEEL = "numpy-2.5.5-cp312-cp312-win_amd64.whl"
 STAPIPY_WHEEL = "stapipy-1.2.3-cp312-cp312-win_amd64.whl"
-APP_FILES = ("bridge.py", "bridge_common.py", "camera.py", "ffmpeg_manager.py",
-             "performance.py", "messages.json")
 
 
 def setup_logging():
@@ -79,6 +83,14 @@ def check_prerequisites(tools, target):
         raise RuntimeError("This installer requires 64-bit x86 Windows.")
     if target.exists():
         raise RuntimeError(f"Installation folder already exists; it will not be overwritten: {target}")
+    if services.state_directory().exists():
+        raise RuntimeError(
+            f"Discovery state folder already exists; inspect it before installing: {services.state_directory()}"
+        )
+    if services.status_directory().exists():
+        raise RuntimeError(
+            f"Monitoring status folder already exists; inspect it before installing: {services.status_directory()}"
+        )
     required = (
         tools / "ffmpeg" / "bin" / "ffmpeg.exe",
         tools / "ffmpeg" / "LICENSE",
@@ -94,7 +106,7 @@ def check_prerequisites(tools, target):
                  ASSETS / "nssm.exe", ASSETS / "nssm-README.txt"):
         if not path.is_file():
             raise FileNotFoundError(f"Installer component is missing: {path}")
-    for filename in APP_FILES:
+    for filename in services.APP_FILES:
         if not (APP / filename).is_file():
             raise FileNotFoundError(f"Installer application file is missing: {filename}")
     with zipfile.ZipFile(tools / "stapipy" / STAPIPY_WHEEL) as archive:
@@ -116,7 +128,7 @@ def check_prerequisites(tools, target):
 
 def copy_files(tools, target):
     target.mkdir(parents=True, exist_ok=False)
-    for name in APP_FILES:
+    for name in services.APP_FILES:
         shutil.copy2(APP / name, target / name)
     for name in ("nssm.exe", "nssm-README.txt"):
         shutil.copy2(ASSETS / name, target / name)
@@ -160,52 +172,57 @@ def install_python(tools, target, sdk_environment):
     if result.returncode:
         raise RuntimeError(f"SDK compatibility check failed: {result.stderr.strip() or result.stdout.strip()}")
     LOGGER.info("%s", result.stdout.strip())
-    services.run([python, "-B", target / "bridge.py", "--help"], timeout=30)
+    for script in ("bridge.py", "discovery.py", "bridge_manager.py", "camera_status.py"):
+        services.run([python, "-B", target / script, "--help"], timeout=30, env=environment)
 
 
-def verify_stream(logs, target):
-    log = logs / f"{services.BRIDGE_SERVICE}-stderr.log"
-    deadline = time.monotonic() + 20
-    url = None
+def verify_stream(target):
     probe = target / "tools" / "ffmpeg" / "bin" / "ffprobe.exe"
+    if not probe.is_file():
+        LOGGER.warning("ffprobe was not supplied; camera streams are unverified.")
+        return False
+    deadline = time.monotonic() + 45
+    verified = set()
+    visible = set()
     while time.monotonic() < deadline:
         try:
-            lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
-        except FileNotFoundError:
-            lines = []
-        except OSError as exc:
-            LOGGER.warning("Could not read the bridge service log; stream unverified: %s", exc)
-            return False
-        if lines:
-            for line in lines:
-                marker = "Publishing RTSP stream to "
-                if marker in line:
-                    url = line.split(marker, 1)[1].removesuffix(".")
-            if url and probe.is_file():
+            state = read_state(services.state_file(), 20)
+            if not state["ok"]:
+                raise ValueError(f"Discovery failed: {state['error']}")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            LOGGER.debug("Discovery state not ready: %s", exc)
+        else:
+            visible = set(state["serials"])
+            verified.intersection_update(visible)
+            for serial in sorted(visible - verified):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                url = f"rtsp://127.0.0.1:8554/{serial}"
                 try:
                     result = subprocess.run(
                         [str(probe), "-v", "error", "-rtsp_transport", "tcp", "-rw_timeout",
-                         "5000000", "-show_entries", "stream=codec_name", "-of",
+                         "5000000", "-analyzeduration", "1000000", "-probesize", "32768",
+                         "-select_streams", "v:0", "-show_entries", "stream=codec_name", "-of",
                          "default=noprint_wrappers=1", url],
-                        capture_output=True, text=True, errors="replace", timeout=15,
+                        capture_output=True, text=True, errors="replace", timeout=min(8, remaining),
                     )
                 except subprocess.TimeoutExpired:
-                    LOGGER.warning("RTSP probe timed out for %s.", url)
+                    LOGGER.debug("RTSP probe timed out for %s.", url)
                 except OSError as exc:
-                    LOGGER.warning("Could not run ffprobe; stream unverified: %s", exc)
+                    LOGGER.warning("Could not run ffprobe; streams are unverified: %s", exc)
                     return False
                 else:
-                    if result.returncode == 0 and "codec_name=" in result.stdout:
+                    if result.returncode == 0 and "codec_name=h264" in result.stdout.splitlines():
                         LOGGER.info("RTSP stream verified: %s", url)
-                        return True
-            elif url:
-                LOGGER.warning("Camera reported %s, but ffprobe was not supplied; stream unverified.", url)
-                return False
+                        verified.add(serial)
+            if visible and verified == visible:
+                return True
         time.sleep(1)
-    if url:
-        LOGGER.warning("Camera reported %s, but RTSP playback was not verified.", url)
+    if visible:
+        LOGGER.warning("RTSP streams unverified for cameras: %s", sorted(visible - verified))
     else:
-        LOGGER.warning("Camera stream not verified. Check the bridge service logs when a camera is connected.")
+        LOGGER.warning("No camera stream was verified. Check discovery and manager service logs.")
     return False
 
 
@@ -230,7 +247,7 @@ def main():
         step("Copying application and tools", lambda: copy_files(tools, target))
         step("Setting up Python and checking the SDK", lambda: install_python(tools, target, sdk_environment))
         step("Creating and starting Windows services", lambda: services.install(target, logs, sdk_environment))
-        step("Checking camera stream", lambda: verify_stream(logs, target))
+        step("Checking camera streams", lambda: verify_stream(target))
         LOGGER.info("Installation completed. Service logs: %s", logs)
         return 0
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:

@@ -46,7 +46,28 @@ def read_camera_fps(device, override):
     return frame_rate
 
 
-def run_camera_session(args):
+def create_camera(system, serial):
+    if serial is None:
+        return system.create_first_device()
+
+    matches = []
+    system.update_interface_list()
+    for index in range(system.interface_count):
+        interface = system.get_interface(index)
+        interface.update_device_list()
+        for device_index in range(interface.device_count):
+            info = interface.get_device_info(device_index)
+            if info.serial_number == serial:
+                matches.append((interface, info.device_id))
+    if not matches:
+        raise BridgeError(message("camera", "serial_not_found", serial=serial))
+    if len(matches) != 1:
+        raise BridgeError(message("camera", "serial_ambiguous", serial=serial))
+    interface, device_id = matches[0]
+    return interface.create_device_by_id(device_id)
+
+
+def run_camera_session(args, status=None):
     system = st.create_system()
     device = None
     stream = None
@@ -55,13 +76,15 @@ def run_camera_session(args):
     stream_started = False
 
     try:
-        device = system.create_first_device()
+        device = create_camera(system, args.serial)
         LOGGER.info(
             message("camera", "connected", name=device.info.display_name, model=device.info.model)
         )
         url = publish_url(device, args.url)
         LOGGER.info(message("bridge", "publishing", url=url))
         frame_rate = read_camera_fps(device, args.fps)
+        if status is not None:
+            status.update(state="connected", configured_fps=frame_rate)
         converter = st.create_converter(st.EStConverterType.PixelFormat)
         converter.destination_pixel_format = st.EStPixelFormatNamingConvention.BGR8
         stream = device.create_datastream()
@@ -72,9 +95,12 @@ def run_camera_session(args):
         device_started = True
 
         last_frame_time = time.monotonic()
-        metrics = PerformanceMetrics(stream)
+        metrics = PerformanceMetrics(
+            stream, on_report=(lambda sample: status.update(metrics=sample)) if status else None
+        )
         width = None
         height = None
+        first_frame = True
 
         while stream.is_grabbing:
             wait_started = time.perf_counter()
@@ -151,6 +177,9 @@ def run_camera_session(args):
                 metrics.pipe_max = max(metrics.pipe_max, pipe_duration)
 
             last_frame_time = time.monotonic()
+            if first_frame and status is not None:
+                status.update(state="streaming", width=width, height=height)
+            first_frame = False
             metrics.processed += 1
             metrics.report_if_due()
 

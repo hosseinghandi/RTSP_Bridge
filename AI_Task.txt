@@ -10,27 +10,74 @@ Done
 - Local RTSP, HLS and WebRTC tested. WebRTC drops accepted for now; HLS lags.
 - Camera unplug caused a native crash; FFmpeg exited. A manual bridge restart
   while disconnected retried and streamed after reconnection.
-- Command-line installer started both services and detected the RTSP stream.
-  The user confirmed the services survived reboot; streaming after reboot was
-  not independently checked. Uninstall removed services and app folders.
+- The previous two-service installer and uninstaller were tested on the
+  development PC. The user confirmed those services survived reboot; streaming
+  after reboot was not independently checked.
 - Installer bundles Python, NumPy and NSSM; the user supplies FFmpeg, MediaMTX
   and stapipy. The Sentech SDK must already be installed.
+- Multi-camera background prototype: discovery writes local state, and a
+  separate manager runs one serial-selected bridge worker and FFmpeg per
+  camera. MediaMTX is shared.
+- Four real endpoints decoded frames simultaneously. Simulated discovery,
+  worker and FFmpeg failures recovered; stale discovery retained workers.
+- Physical unplug/reconnect of 26AA156 recovered while the other three streams
+  continued; the reconnected reader reported H.264 decoding errors.
+- After a temporary MediaMTX restart, all four streams republished and decoded.
+  Windows service startup and longer-duration stability remain untested.
+- Three-service installer was installed on the development PC; all services
+  started with automatic startup configured and all four endpoints decoded. The original
+  installer probe timed out on three endpoints; the probe was corrected,
+  verified against all four streams and rebuilt without reinstalling.
+- Mocked service setup, rollback, verification and uninstall checks passed.
+  The old three-service installation was uninstalled; its services and
+  installation folder are absent. Three-service reboot remains untested.
+- Monitoring has been packaged with the installer and uninstaller. The
+  launcher was checked with the actual embedded Python runtime, and the
+  installer payload was verified. The new version was installed; all three
+  services are running and live status and performance were read for four
+  cameras without elevation. Normal-user status writes and discovery control
+  reads were denied. Chrome playback of this version is untested.
 
-Current state: uninstall test completed; services and streaming are stopped.
+Current state: the new three-service version is installed and running.
+
+Multi-camera development
+------------------------
+Start MediaMTX separately, then run these in separate terminals with the same
+existing, writable state directory:
+
+  .\.venv\Scripts\python.exe -B .\discovery.py --state-file <path-to-state.json>
+  .\.venv\Scripts\python.exe -B .\bridge_manager.py --state-file <path-to-state.json>
+
+The manager holds a lock file beside the state file to prevent a second manager
+using that state. Discovery visibility is not proof of healthy frames. The
+manager retains existing workers when state is missing, failed or stale, and
+removes a camera after three successful scans omit it. Stop the manager before
+stopping MediaMTX. MediaMTX remains anonymous with the existing configuration.
+
+Monitoring
+----------
+See HOW_TO_USE.txt for the CMD and PowerShell commands.
+The installed status folder is separate from discovery control state.
+Do not run a second manager against cameras already used by the services.
 
 To do
 -----
 1. Reinstall when needed. Test automatic service recovery after camera
-   disconnection and FFmpeg failure; investigate MediaMTX restart recovery
-   and verify clean shutdown.
+   disconnection, FFmpeg failure and MediaMTX restart; verify clean shutdown.
 2. Implement safe updates, then test install, stream, reboot, update and
    uninstall on another Windows PC. Check redistribution requirements.
 3. Test with the receiving backend; confirm RTSP transport and H.264 support.
    Investigate the observed H.264 startup decoding errors.
-4. Add explicit camera selection and simultaneous multi-camera streaming.
+4. Test Chrome playback with the monitoring command.
 5. Measure sustained performance, latency and bitrate; investigate FPS
    timestamp mismatch and improve conversion/encoding only as needed.
-6. Deferred: investigate camera frame loss. Authentication and network
-   restrictions are also deferred; current access is anonymous.
+6. With approval, test uninstalling the monitoring-enabled version.
+
+Postponed investigation
+-----------------------
+- Longer multi-camera stability testing.
+- invistagtion of decoder errors
+- Camera frame loss and the 10 Gbps network test on the other PC.
+- Authentication and network restrictions; current access is anonymous.
 
 Use .\.venv\Scripts\python.exe for project commands.

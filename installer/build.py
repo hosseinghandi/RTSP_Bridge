@@ -6,6 +6,8 @@ import sys
 import urllib.request
 import zipfile
 
+from services import APP_FILES
+
 
 ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parent
@@ -68,14 +70,13 @@ def main():
         (ASSETS / "nssm.exe", "assets"),
         (ASSETS / "nssm-README.txt", "assets"),
     ]
-    for name in ("bridge.py", "bridge_common.py", "camera.py", "ffmpeg_manager.py",
-                 "performance.py", "messages.json"):
+    for name in APP_FILES:
         data.append((PROJECT / name, "app"))
     command = [
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile",
         "--console", "--uac-admin", "--name", "RTSPBridgeInstaller",
         "--distpath", str(ROOT / "dist"), "--workpath", str(BUILD / "work"),
-        "--specpath", str(BUILD),
+        "--specpath", str(BUILD), "--paths", str(PROJECT),
     ]
     for source, target in data:
         command.extend(("--add-data", f"{source}{os.pathsep}{target}"))

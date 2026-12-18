@@ -15,8 +15,9 @@ def mean_milliseconds(seconds, count):
 
 
 class PerformanceMetrics:
-    def __init__(self, stream):
+    def __init__(self, stream, on_report=None):
         self.stream = stream
+        self.on_report = on_report
         self.started = time.monotonic()
         self.incomplete_available = True
         self.counter_names = ("StreamDeliveredFrameCount", "StreamLostFrameCount")
@@ -76,6 +77,8 @@ class PerformanceMetrics:
             return
 
         waits = self.buffers + self.timeouts
+        delivered_total = self.stream_counter(self.counter_names[0])
+        lost_total = self.stream_counter(self.counter_names[1])
         LOGGER.info(
             message(
                 "performance",
@@ -95,9 +98,23 @@ class PerformanceMetrics:
                 data_ms=mean_milliseconds(self.data_seconds, self.processed),
                 pipe_ms=mean_milliseconds(self.pipe_seconds, self.processed),
                 pipe_max_ms=1000 * self.pipe_max,
-                delivered_total=self.stream_counter(self.counter_names[0]),
-                lost_total=self.stream_counter(self.counter_names[1]),
+                delivered_total=delivered_total,
+                lost_total=lost_total,
             )
         )
+        if self.on_report is not None:
+            self.on_report({
+                "sampled_at": time.time(),
+                "elapsed": elapsed,
+                "retrieved_fps": self.buffers / elapsed,
+                "processed_fps": self.processed / elapsed,
+                "missing_images": self.missing_images,
+                "incomplete": self.incomplete if self.incomplete_available else None,
+                "timeouts": self.timeouts,
+                "delivered_total": None if delivered_total == "unavailable" else int(delivered_total),
+                "lost_total": None if lost_total == "unavailable" else int(lost_total),
+                "conversion_ms": 1000 * self.convert_seconds / self.processed if self.processed else None,
+                "ffmpeg_write_ms": 1000 * self.pipe_seconds / self.processed if self.processed else None,
+            })
         self.reset()
         self.started = time.monotonic()

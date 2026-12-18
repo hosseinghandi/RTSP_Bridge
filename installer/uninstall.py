@@ -42,21 +42,35 @@ def installation_paths():
     if not ctypes.windll.shell32.IsUserAnAdmin():
         raise RuntimeError("Run the uninstaller as administrator.")
 
-    camera_image, camera_app, camera_args = service_values(services.BRIDGE_SERVICE)
+    manager_image, manager_app, manager_args = service_values(services.MANAGER_SERVICE)
+    discovery_image, discovery_app, discovery_args = service_values(services.DISCOVERY_SERVICE)
     media_image, media_app, media_args = service_values(services.MEDIA_SERVICE)
-    target = Path(camera_app).parent.parent
+    target = Path(manager_app).parent.parent
     program_data = Path(os.environ["ProgramData"]) / "RTSP Bridge"
     local_data = Path(os.environ["LOCALAPPDATA"]) / "RTSP Bridge"
     expected = (
-        (camera_image.strip('"'), target / "nssm.exe"),
+        (manager_image.strip('"'), target / "nssm.exe"),
+        (discovery_image.strip('"'), target / "nssm.exe"),
         (media_image.strip('"'), target / "nssm.exe"),
-        (camera_app, target / "python" / "python.exe"),
+        (manager_app, target / "python" / "python.exe"),
+        (discovery_app, target / "python" / "python.exe"),
         (media_app, target / "tools" / "mediamtx" / "mediamtx.exe"),
     )
     if any(not same_path(actual, wanted) for actual, wanted in expected):
         raise RuntimeError("Service paths do not match an RTSP Bridge installation.")
-    if camera_args != subprocess.list2cmdline(["-B", str(target / "bridge.py")]):
-        raise RuntimeError("Camera service arguments do not match the installation.")
+    manager_command = [
+        "-B", str(target / "bridge_manager.py"), "--state-file", str(services.state_file())
+    ]
+    valid_manager_args = (
+        subprocess.list2cmdline(manager_command),
+        subprocess.list2cmdline([*manager_command, "--status-dir", str(services.status_directory())]),
+    )
+    if manager_args not in valid_manager_args:
+        raise RuntimeError("Manager service arguments do not match the installation.")
+    if discovery_args != subprocess.list2cmdline([
+        "-B", str(target / "discovery.py"), "--state-file", str(services.state_file())
+    ]):
+        raise RuntimeError("Discovery service arguments do not match the installation.")
     if media_args != subprocess.list2cmdline([str(target / "tools" / "mediamtx" / "mediamtx.yml")]):
         raise RuntimeError("MediaMTX service arguments do not match the installation.")
     if not target.is_absolute() or len(target.parts) < 3 or not (target / "nssm.exe").is_file():
@@ -74,13 +88,13 @@ def installation_paths():
 
 def uninstall(target, program_data, local_data):
     nssm = target / "nssm.exe"
-    for name in (services.BRIDGE_SERVICE, services.MEDIA_SERVICE):
+    for name in reversed(services.SERVICE_NAMES):
         LOGGER.info("Stopping service: %s", name)
         status = services.run([nssm, "status", name]).stdout.strip()
         if status != "SERVICE_STOPPED":
             services.run(["sc.exe", "stop", name])
             services.wait_for_status(nssm, name, "SERVICE_STOPPED")
-    for name in (services.BRIDGE_SERVICE, services.MEDIA_SERVICE):
+    for name in reversed(services.SERVICE_NAMES):
         LOGGER.info("Removing service: %s", name)
         services.run([nssm, "remove", name, "confirm"])
     services.ensure_absent()
@@ -104,7 +118,7 @@ def main():
         LOGGER.info("STARTED: Checking installation")
         target, program_data, local_data = installation_paths()
         LOGGER.info("OK: Checking installation")
-        print("\nThis will stop both services and delete:")
+        print("\nThis will stop three services and delete:")
         for path in (target, program_data, local_data):
             print(f"  {path}")
         print("The supplied tools folder and Sentech SDK will not be removed.")

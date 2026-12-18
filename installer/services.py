@@ -1,4 +1,6 @@
 import logging
+import os
+from pathlib import Path
 import socket
 import subprocess
 import time
@@ -7,15 +9,36 @@ import winreg
 
 LOGGER = logging.getLogger("installer")
 MEDIA_SERVICE = "RTSPBridgeMediaMTX"
-BRIDGE_SERVICE = "RTSPBridgeCamera"
+DISCOVERY_SERVICE = "RTSPBridgeDiscovery"
+MANAGER_SERVICE = "RTSPBridgeManager"
+LEGACY_SERVICE = "RTSPBridgeCamera"
+SERVICE_NAMES = (MEDIA_SERVICE, DISCOVERY_SERVICE, MANAGER_SERVICE)
+APP_FILES = (
+    "bridge.py", "bridge_common.py", "camera.py", "ffmpeg_manager.py",
+    "performance.py", "messages.json", "discovery.py", "discovery_state.py",
+    "bridge_manager.py", "managed_worker.py", "worker_job.py", "telemetry.py",
+    "camera_status.py", "RTSPBridgeStatus.cmd", "HOW_TO_USE.txt",
+)
 
 
-def run(command, timeout=30):
+def state_directory():
+    return Path(os.environ["ProgramData"]) / "RTSP Bridge" / "state"
+
+
+def state_file():
+    return state_directory() / "discovery.json"
+
+
+def status_directory():
+    return Path(os.environ["ProgramData"]) / "RTSP Bridge" / "status"
+
+
+def run(command, timeout=30, env=None):
     LOGGER.debug("Running: %s", subprocess.list2cmdline([str(value) for value in command]))
     try:
         result = subprocess.run(
             [str(value) for value in command], capture_output=True, text=True,
-            errors="replace", timeout=timeout, check=True,
+            errors="replace", timeout=timeout, check=True, env=env,
         )
     except subprocess.CalledProcessError as exc:
         raise RuntimeError(
@@ -28,7 +51,7 @@ def run(command, timeout=30):
 
 def ensure_absent():
     with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services") as root:
-        for name in (MEDIA_SERVICE, BRIDGE_SERVICE):
+        for name in (*SERVICE_NAMES, LEGACY_SERVICE):
             try:
                 key = winreg.OpenKey(root, name)
             except FileNotFoundError:
@@ -44,23 +67,40 @@ def install(app, logs, sdk_environment):
     run(["icacls.exe", logs, "/grant", "*S-1-5-19:(OI)(CI)M"])
     media_data = logs / "mediamtx-data"
     media_data.mkdir()
+    state = state_directory()
+    state.mkdir(parents=True, exist_ok=False)
+    run([
+        "icacls.exe", state, "/inheritance:r", "/grant:r",
+        "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-19:(OI)(CI)M",
+    ])
+    status = status_directory()
+    status.mkdir(parents=True, exist_ok=False)
+    run([
+        "icacls.exe", status, "/inheritance:r", "/grant:r",
+        "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F",
+        "*S-1-5-19:(OI)(CI)M", "*S-1-5-11:(OI)(CI)RX",
+    ])
     created = []
     try:
         for name, executable, arguments, directory in (
             (MEDIA_SERVICE, app / "tools" / "mediamtx" / "mediamtx.exe",
              [app / "tools" / "mediamtx" / "mediamtx.yml"], media_data),
-            (BRIDGE_SERVICE, app / "python" / "python.exe",
-             ["-B", app / "bridge.py"], app),
+            (DISCOVERY_SERVICE, app / "python" / "python.exe",
+             ["-B", app / "discovery.py", "--state-file", state_file()], app),
+            (MANAGER_SERVICE, app / "python" / "python.exe",
+             ["-B", app / "bridge_manager.py", "--state-file", state_file(),
+              "--status-dir", status], app),
         ):
             run([nssm, "install", name, executable,
                  subprocess.list2cmdline([str(argument) for argument in arguments])])
             created.append(name)
             configure_existing(nssm, name, directory, logs)
-            if name == BRIDGE_SERVICE:
+            if name in (DISCOVERY_SERVICE, MANAGER_SERVICE):
                 run([nssm, "set", name, "AppEnvironmentExtra",
                      *[f"{key}={value}" for key, value in sdk_environment.items()]])
-        run([nssm, "set", BRIDGE_SERVICE, "DependOnService", MEDIA_SERVICE])
-        for name in (MEDIA_SERVICE, BRIDGE_SERVICE):
+            if name == MANAGER_SERVICE:
+                run([nssm, "set", name, "AppStopMethodConsole", "12000"])
+        for name in SERVICE_NAMES:
             LOGGER.info("Starting service: %s", name)
             run(["sc.exe", "start", name])
             wait_for_status(nssm, name, "SERVICE_RUNNING")

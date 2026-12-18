@@ -1,0 +1,23 @@
+RTSP Bridge camera monitoring
+
+After installing, open CMD or PowerShell and run:
+
+  pushd "C:\Program Files\RTSP Bridge"
+  .\RTSPBridgeStatus.cmd --serial-cam
+
+For a custom installation path, use that folder instead.
+
+  --serial-cam   List cameras and their last reported states.
+  --performance  Choose a serial or all; optionally refresh automatically.
+  --open         Choose a serial or all and open the camera pages in Chrome.
+
+Examples:
+
+  .\RTSPBridgeStatus.cmd --performance
+  .\RTSPBridgeStatus.cmd --open
+
+Press Ctrl+C to stop the display; streams keep running. Performance samples
+update about every five seconds. Stale or unavailable information is marked.
+The displayed RTSP URL assumes the default MediaMTX port 8554; browser pages
+assume port 8889. If configured differently, pass --rtsp-base-url or
+--browser-base-url. A reported streaming state does not verify playback.
