@@ -21,3 +21,8 @@ update about every five seconds. Stale or unavailable information is marked.
 The displayed RTSP URL assumes the default MediaMTX port 8554; browser pages
 assume port 8889. If configured differently, pass --rtsp-base-url or
 --browser-base-url. A reported streaming state does not verify playback.
+
+
+-To rest and pause the services
+Restart-Service RTSPBridgeMediaMTX -ErrorAction Stop
+>> Get-Service RTSPBridgeMediaMTX, RTSPBridgeDiscovery, RTSPBridgeManager | Format-Table Name, Status

@@ -23,20 +23,31 @@ Done
 - Physical unplug/reconnect of 26AA156 recovered while the other three streams
   continued; the reconnected reader reported H.264 decoding errors.
 - After a temporary MediaMTX restart, all four streams republished and decoded.
-  Windows service startup and longer-duration stability remain untested.
+  Longer-duration stability remains untested.
 - Three-service installer was installed on the development PC; all services
   started with automatic startup configured and all four endpoints decoded. The original
   installer probe timed out on three endpoints; the probe was corrected,
   verified against all four streams and rebuilt without reinstalling.
 - Mocked service setup, rollback, verification and uninstall checks passed.
   The old three-service installation was uninstalled; its services and
-  installation folder are absent. Three-service reboot remains untested.
+  installation folder were removed.
 - Monitoring has been packaged with the installer and uninstaller. The
   launcher was checked with the actual embedded Python runtime, and the
   installer payload was verified. The new version was installed; all three
   services are running and live status and performance were read for four
   cameras without elevation. Normal-user status writes and discovery control
-  reads were denied. Chrome playback of this version is untested.
+  reads were denied. The user confirmed the performance command works.
+- Latest verification: each of the four RTSP endpoints decoded one frame and
+  each browser page returned HTTP 200. The user confirmed live video from all
+  four cameras in Chrome using the monitoring command.
+- After restarting the installed MediaMTX service, all four RTSP streams
+  recovered and decoded a frame. Camera 26AA156's status was briefly stale
+  before becoming current again; the user confirmed Chrome resumed automatically.
+- Installed camera reconnect test: 26AA156 returned after disconnection while
+  the other three workers continued. Eight frames decoded, with an H.264
+  decoder error reported; the user confirmed Chrome resumed automatically.
+- The user confirmed streaming works after Windows reboot; all three services
+  are running and monitoring reports all four cameras streaming.
 
 Current state: the new three-service version is installed and running.
 
@@ -62,22 +73,16 @@ Do not run a second manager against cameras already used by the services.
 
 To do
 -----
-1. Reinstall when needed. Test automatic service recovery after camera
-   disconnection, FFmpeg failure and MediaMTX restart; verify clean shutdown.
-2. Implement safe updates, then test install, stream, reboot, update and
-   uninstall on another Windows PC. Check redistribution requirements.
-3. Test with the receiving backend; confirm RTSP transport and H.264 support.
-   Investigate the observed H.264 startup decoding errors.
-4. Test Chrome playback with the monitoring command.
-5. Measure sustained performance, latency and bitrate; investigate FPS
-   timestamp mismatch and improve conversion/encoding only as needed.
-6. With approval, test uninstalling the monitoring-enabled version.
+1. Test with the receiving backend; confirm RTSP transport and H.264 support.
 
 Postponed investigation
 -----------------------
-- Longer multi-camera stability testing.
-- invistagtion of decoder errors
-- Camera frame loss and the 10 Gbps network test on the other PC.
-- Authentication and network restrictions; current access is anonymous.
+- Target PC: implement safe updates; test installation, stream, reboot,
+  update and uninstall; check redistribution requirements.
+- Longer stability, latency, bitrate, FPS timestamp mismatch and optimization.
+- FFmpeg failure recovery test.
+- Decoder errors, camera frame loss and the 10 Gbps test on the other PC.
+- Authentication and network restrictions before external exposure; current
+  MediaMTX access is anonymous.
 
 Use .\.venv\Scripts\python.exe for project commands.
